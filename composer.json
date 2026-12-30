@@ -1,6 +1,6 @@
 {
   "name": "lucasacoutinho/ext-clickhouse-pdo",
-  "description": "PDO driver for ClickHouse using the native TCP protocol.",
+  "description": "PDO driver for ClickHouse over native TCP, with parameter binding and configurable result limits.",
   "type": "php-ext",
   "license": "MIT",
   "require": {

@@ -1,88 +1,64 @@
-<div align="center">
-  <h1>pdo_clickhouse</h1>
-  <p>
-    A PDO driver for ClickHouse over the native TCP protocol, built on
-    <a href="https://github.com/lucasacoutinho/ext-clickhouse">ext-clickhouse</a>.
-  </p>
-  <p>
-    <a href="https://github.com/lucasacoutinho/clickhouse-php/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/lucasacoutinho/clickhouse-php/ci.yml?branch=main&style=for-the-badge&labelColor=000000"></a>
-    <a href="https://packagist.org/packages/lucasacoutinho/ext-clickhouse-pdo"><img alt="Packagist version" src="https://img.shields.io/packagist/v/lucasacoutinho/ext-clickhouse-pdo?style=for-the-badge&labelColor=000000"></a>
-    <a href="#requirements"><img alt="PHP 7.4 through 8.6" src="https://img.shields.io/badge/PHP-7.4%20to%208.6-777BB4?style=for-the-badge&logo=php&logoColor=white&labelColor=000000"></a>
-    <a href="https://github.com/lucasacoutinho/ext-clickhouse-pdo/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/lucasacoutinho/ext-clickhouse-pdo?style=for-the-badge&labelColor=000000"></a>
-  </p>
-</div>
+# PDO driver for ClickHouse
 
-## Getting started
+`pdo_clickhouse` connects PDO to ClickHouse over native TCP. It uses
+the `clickhouse` extension for the protocol and column types.
 
-Install the native extension first, then install the PDO driver with
-[PIE](https://github.com/php/pie):
+[Install](https://github.com/lucasacoutinho/clickhouse-php/blob/main/INSTALL.md) · [Prepared statements](#queries-and-statements) · [Packagist](https://packagist.org/packages/lucasacoutinho/ext-clickhouse-pdo)
 
-```bash
-pie install lucasacoutinho/ext-clickhouse
-pie install lucasacoutinho/ext-clickhouse-pdo
-```
+## Connect
 
-If the installer does not manage `php.ini`, load the modules in this order:
+Load the modules in this order in `php.ini`.
 
 ```ini
 extension=clickhouse
 extension=pdo_clickhouse
 ```
 
-Connect through the normal PDO API:
+Use the native TCP port, usually `9000`. This query works on an empty database.
 
 ```php
 $pdo = new PDO(
-    'clickhouse:host=127.0.0.1;port=9000;dbname=default',
-    'default',
-    '',
-    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+	'clickhouse:host=127.0.0.1;port=9000;dbname=default',
+	'default',
+	'',
+	[PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
 );
 
-$rows = $pdo
-    ->query('SELECT number FROM system.numbers LIMIT 5')
-    ->fetchAll(PDO::FETCH_COLUMN);
+$stmt = $pdo->query('SELECT number FROM numbers(5)');
+echo implode(', ', $stmt->fetchAll(PDO::FETCH_COLUMN)); // 0, 1, 2, 3, 4
 ```
 
-The driver uses ClickHouse's native TCP port, usually `9000`. It does not use
-the HTTP interface.
+## Result limits
 
-By default PDO buffers SELECT results. The driver rejects a buffered result
-that exceeds either connection limit:
+PDO buffers `SELECT` results by default. The driver rejects a result that
+exceeds either limit on the connection.
 
 | DSN option | Default | Measures |
 | --- | --- | --- |
 | `max_buffered_rows` | `1000000` | Rows in one result |
 | `max_buffered_bytes` | `67108864` (64 MiB) | Uncompressed serialized column values and result schema |
 
-Both options accept decimal digits representing a positive integer no greater
-than `PHP_INT_MAX`. For example:
+Set either option in the DSN to a positive integer up to `PHP_INT_MAX`.
 
 ```php
 $pdo = new PDO('clickhouse:host=127.0.0.1;max_buffered_rows=10000;max_buffered_bytes=8388608');
 ```
 
-Exceeding a limit cancels and drains the query, discards its partial result, and
-reports a PDO error. The connection can then execute another query. These limits
-apply separately to each buffered statement; they do not silently truncate data.
+When a result exceeds a limit, the driver cancels and drains the query.
+PDO reports an error and discards the partial result. You can reuse the
+connection for the next statement.
 
-The byte budget includes nested values and LowCardinality dictionaries. It is
-not a limit on PHP process memory: native object overhead, other statements,
-and the incoming block decoded by clickhouse-cpp are outside that budget. Use
-ClickHouse server limits such as `max_result_bytes` with
-`result_overflow_mode='throw'` to restrict results before they reach the client.
-Connections must use a trusted server; this driver does not impose allocation
-limits on the upstream protocol decoder.
+The byte count includes nested values and LowCardinality dictionaries.
+It excludes PHP object overhead, other statements, and the incoming block
+decoded by clickhouse-cpp. To bound the result on the server, set
+`max_result_bytes` and `result_overflow_mode='throw'`. Connect only to
+trusted servers. The upstream protocol decoder can allocate memory before
+the driver checks these limits.
 
 ## Requirements
 
-| Component | Supported version |
-| --- | --- |
-| PHP | 7.4 through 8.6 |
-| `ext-pdo` | The version bundled with PHP |
-| `ext-clickhouse` | 1.6.4 or newer within 1.6.x |
-
-CI builds and tests every supported PHP version.
+The driver supports PHP 7.4 through 8.6 with PDO enabled.
+Use matching versions of `clickhouse` and `pdo_clickhouse`.
 
 ## Native version pairing
 
@@ -99,14 +75,9 @@ requires 1.6.3 or newer of both extensions.
 | 1.3.x | 1.3.x |
 | 1.2.x | 1.2.x |
 
-Starting with v1.6.4, `ext-clickhouse`, `ext-clickhouse-pdo`, and
-`clickhouse-laravel` share a release number. Published PDO images build the
-native extension from the same Git tag and verify its runtime API.
-Building this PDO driver requires the headers introduced in 1.6.4.
-
-For local development, the build can read headers from a sibling
-`../ext-clickhouse` checkout. Installed headers remain the normal path for
-users.
+The build looks for native headers in `../ext-clickhouse` first, then in
+the PHP include directory. For 1.6.4, build the matching native extension
+before compiling PDO.
 
 ## Queries and statements
 
@@ -134,6 +105,8 @@ $pdo->exec("INSERT INTO test VALUES (1, 'Alice'), (2, 'Bob')");
 ```
 
 ### Streaming and query statistics
+
+Streaming and query statistics require 1.6.4.
 
 For a forward-only result, enable streaming on the prepared statement.
 The driver keeps one data block at a time. The buffered row and byte limits
@@ -172,6 +145,9 @@ connection or socket timeout (`08S01`), reconnect before issuing another query.
 Server exceptions carry their ClickHouse error number in `errorInfo[1]`.
 
 ### Typed block inserts
+
+In 1.6.4, send a `Block` over the current PDO connection. This example
+uses the `test` table created above.
 
 ```php
 $block = new ClickHouse\Driver\Block();
@@ -231,15 +207,11 @@ make install
 
 ## Docker
 
-After publication, use the versioned tag for 1.6.4 or the rolling tag for
-the latest published image.
+The PDO image includes both extensions.
 
 ```bash
-docker pull ghcr.io/lucasacoutinho/ext-clickhouse-pdo:php8.6-v1.6.4
-docker pull ghcr.io/lucasacoutinho/ext-clickhouse-pdo:php8.6-latest
+docker pull ghcr.io/lucasacoutinho/ext-clickhouse-pdo:php8.5-v1.6.3
 ```
-
-Each image contains the matching `clickhouse` and `pdo_clickhouse` modules.
 
 ## Testing
 
