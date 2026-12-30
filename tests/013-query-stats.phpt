@@ -20,7 +20,7 @@ $empty = [
     'written_rows' => 0, 'written_bytes' => 0,
 ];
 var_dump($pdo->getAttribute($stats) === $empty);
-$stmt = $pdo->prepare('SELECT currentQueryID() AS id');
+$stmt = $pdo->prepare('SELECT queryID() AS id');
 var_dump($stmt->getAttribute($stats) === $empty);
 $default = 'pdo-default-' . getmypid();
 $override = 'pdo-override-' . getmypid();
@@ -31,7 +31,7 @@ $first = $stmt->getAttribute($stats);
 var_dump($first['query_id'] === $default && $first === $pdo->getAttribute($stats));
 
 $stream = $pdo->prepare(
-    'SELECT currentQueryID() AS id, number FROM numbers(1024) SETTINGS max_block_size=32, max_threads=1',
+    'SELECT queryID() AS id, number FROM numbers(1024) SETTINGS max_block_size=32, max_threads=1',
     [PDO::CLICKHOUSE_ATTR_STREAMING => true, $id => $override]
 );
 $stream->execute();
