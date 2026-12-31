@@ -211,7 +211,7 @@ make install
 The PDO image includes both extensions.
 
 ```bash
-docker pull ghcr.io/lucasacoutinho/ext-clickhouse-pdo:php8.5-v1.6.3
+docker pull ghcr.io/lucasacoutinho/ext-clickhouse-pdo:php8.5-v1.6.4
 ```
 
 ## Testing
