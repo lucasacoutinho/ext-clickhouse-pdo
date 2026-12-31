@@ -48,9 +48,10 @@ When a result exceeds a limit, the driver cancels and drains the query.
 PDO reports an error and discards the partial result. You can reuse the
 connection for the next statement.
 
-The byte count includes nested values and LowCardinality dictionaries.
-It excludes PHP object overhead, other statements, and the incoming block
-decoded by clickhouse-cpp. To bound the result on the server, set
+The byte count includes string length prefixes, nested values and
+LowCardinality dictionaries. It excludes PHP object overhead, other
+statements, the incoming block decoded by clickhouse-cpp and the connection's
+two 64 KiB socket buffers. To bound the result on the server, set
 `max_result_bytes` and `result_overflow_mode='throw'`. Connect only to
 trusted servers. The upstream protocol decoder can allocate memory before
 the driver checks these limits.

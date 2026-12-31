@@ -7,6 +7,7 @@
 #include "clickhouse/columns/array.h"
 #include "clickhouse/columns/map.h"
 #include "clickhouse/columns/nullable.h"
+#include "clickhouse/columns/string.h"
 #include "clickhouse/columns/tuple.h"
 
 #include <new>
@@ -85,6 +86,22 @@ class clickhouse_result_budget final : public clickhouse::OutputStream
             // Nothing reads one byte per row, but upstream does not implement SaveBody.
             consume(column->Size());
             break;
+        case Type::String: {
+            // Count each length prefix and payload without writing them to a dummy stream.
+            const auto *strings = static_cast<const ColumnString *>(column.get());
+            const size_t rows = strings->Size();
+            for (size_t row = 0; row < rows; ++row) {
+                const size_t bytes = strings->At(row).size();
+                size_t prefix = 1;
+                for (size_t n = bytes; n >= 128; n >>= 7) {
+                    ++prefix;
+                }
+                if (!consume(prefix) || !consume(bytes)) {
+                    return;
+                }
+            }
+            break;
+        }
         case Type::Nullable: {
             const auto nullable = column->As<ColumnNullable>();
             nullable->Nulls()->SaveBody(this);
